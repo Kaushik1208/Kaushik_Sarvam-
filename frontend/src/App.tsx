@@ -1,5 +1,7 @@
 
 import { useEffect, useState } from 'react'
+import VoiceRecorder from './VoiceRecorder'
+import CallReminders from './CallReminders'
 import './App.css'
 
 const API = import.meta.env.VITE_API_URL ||
@@ -27,7 +29,9 @@ type MemberDetails = {
   last_call: string
 }
 
-type Member = MemberDetails & { id: number }
+type Member = MemberDetails & {
+  id: number
+}
 
 type Memory = {
   id: number
@@ -48,16 +52,18 @@ async function api<T>(
   method = 'GET',
   body?: unknown
 ): Promise<T> {
-  const isFile = body instanceof FormData
 
   const response = await fetch(API + path, {
     method,
-    headers: isFile
+    headers: body instanceof FormData
       ? {}
       : { 'Content-Type': 'application/json' },
+
     body: body === undefined
       ? undefined
-      : isFile ? body : JSON.stringify(body)
+      : body instanceof FormData
+        ? body
+        : JSON.stringify(body)
   })
 
   const data = await response.json()
@@ -65,7 +71,8 @@ async function api<T>(
   if (!response.ok) {
     throw new Error(
       typeof data.detail === 'string'
-        ? data.detail : 'Request failed'
+        ? data.detail
+        : 'Request failed'
     )
   }
 
@@ -73,113 +80,190 @@ async function api<T>(
 }
 
 function App() {
+
+  // Navigation
   const [tab, setTab] = useState('Family Circle')
+
+  // Family profiles
   const [members, setMembers] = useState<Member[]>([])
+
   const [selectedId, setSelectedId] =
     useState<number | null>(null)
+
   const [form, setForm] = useState(emptyMember)
+
   const [editId, setEditId] =
     useState<number | null>(null)
+
+  // Family memories
   const [memories, setMemories] = useState<Memory[]>([])
   const [story, setStory] = useState('')
   const [consent, setConsent] = useState(false)
+
+  // AI conversation intelligence
   const [suggestions, setSuggestions] = useState('')
+  const [suggestionAudio, setSuggestionAudio] = useState('')
   const [memoriesUsed, setMemoriesUsed] = useState(0)
 
+  // Voice bridge
   const [file, setFile] = useState<File | null>(null)
   const [voiceConsent, setVoiceConsent] = useState(false)
+
   const [source, setSource] = useState('te-IN')
   const [target, setTarget] = useState('en-IN')
+
   const [transcript, setTranscript] = useState('')
   const [translation, setTranslation] = useState('')
   const [audioUrl, setAudioUrl] = useState('')
 
+  // Application status
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const selected = members.find(m => m.id === selectedId)
+  const selected = members.find(
+    member => member.id === selectedId
+  )
 
+  // Refresh family members
   async function refreshMembers() {
+
     const list = await api<Member[]>('/family/members')
+
     setMembers(list)
+
     setSelectedId(current =>
-      list.some(m => m.id === current)
+      list.some(member => member.id === current)
         ? current
         : list[0]?.id ?? null
     )
   }
 
+  // Initial family member loading
   useEffect(() => {
+
     api<Member[]>('/family/members')
       .then(list => {
         setMembers(list)
         setSelectedId(list[0]?.id ?? null)
       })
       .catch(err => setError(err.message))
+
   }, [])
 
+  // Load memories
   useEffect(() => {
+
     if (selectedId === null) return
 
     let active = true
 
-    api<Memory[]>(`/family/members/${selectedId}/memories`)
+    api<Memory[]>(
+      `/family/members/${selectedId}/memories`
+    )
       .then(list => {
         if (active) setMemories(list)
       })
-      .catch(err => setError(err.message))
+      .catch(err => {
+        if (active) setError(err.message)
+      })
 
-    return () => { active = false }
+    return () => {
+      active = false
+    }
+
   }, [selectedId])
 
+  // Voice bridge audio cleanup
   useEffect(() => {
+
     return () => {
-      if (audioUrl) URL.revokeObjectURL(audioUrl)
+      if (audioUrl) {
+        URL.revokeObjectURL(audioUrl)
+      }
     }
+
   }, [audioUrl])
 
+  // Conversation suggestion audio cleanup
+  useEffect(() => {
+
+    return () => {
+      if (suggestionAudio) {
+        URL.revokeObjectURL(suggestionAudio)
+      }
+    }
+
+  }, [suggestionAudio])
+
+  // Async request handler
   async function run(action: () => Promise<void>) {
+
     setBusy(true)
     setError('')
 
     try {
       await action()
     } catch (err) {
+
       setError(
         err instanceof Error
-          ? err.message : 'Something went wrong'
+          ? err.message
+          : 'Something went wrong'
       )
+
     } finally {
       setBusy(false)
     }
   }
 
+  // Select family member
   function selectMember(id: number) {
+
+    if (selectedId === id) return
+
     setSelectedId(id)
     setSuggestions('')
+    setSuggestionAudio('')
     setMemories([])
     setMemoriesUsed(0)
+    setStory('')
+    setConsent(false)
   }
 
+  // Add or edit family member
   function saveMember() {
+
     run(async () => {
+
       await api(
         editId
           ? `/family/members/${editId}`
           : '/family/members',
+
         editId ? 'PUT' : 'POST',
+
         form
       )
+
       setForm(emptyMember)
       setEditId(null)
+      setSuggestions('')
+      setSuggestionAudio('')
+      setMemoriesUsed(0)
+
       await refreshMembers()
     })
   }
 
+  // Sarvam 105B: Generate conversation suggestions
   function generate() {
+
     if (!selected) return
 
+    setSuggestionAudio('')
+
     run(async () => {
+
       const data = await api<{
         suggestions: string
         memories_used: number
@@ -193,10 +277,61 @@ function App() {
     })
   }
 
+  // NEW: Bulbul voice-enabled conversation suggestions
+  function speakSuggestions() {
+
+    if (!selected || !suggestions.trim()) return
+
+    run(async () => {
+
+      const language = languages.find(
+        ([name]) => name === selected.language
+      )?.[1] || 'en-IN'
+
+      if (suggestions.length > 2500) {
+        throw new Error(
+          'Conversation text is too long for audio generation.'
+        )
+      }
+
+      const response = await fetch(
+        API + '/voice/speak',
+        {
+          method: 'POST',
+
+          headers: {
+            'Content-Type': 'application/json'
+          },
+
+          body: JSON.stringify({
+            text: suggestions,
+            language,
+            speaker: 'priya'
+          })
+        }
+      )
+
+      if (!response.ok) {
+        throw new Error(
+          'Unable to generate conversation audio'
+        )
+      }
+
+      const blob = await response.blob()
+
+      setSuggestionAudio(
+        URL.createObjectURL(blob)
+      )
+    })
+  }
+
+  // Save family memory
   function saveMemory() {
+
     if (!selected || !consent || !story.trim()) return
 
     run(async () => {
+
       await api(
         `/family/members/${selected.id}/memories`,
         'POST',
@@ -206,23 +341,50 @@ function App() {
       setStory('')
       setConsent(false)
 
-      setMemories(await api<Memory[]>(
+      const list = await api<Memory[]>(
         `/family/members/${selected.id}/memories`
-      ))
+      )
+
+      setMemories(list)
     })
   }
 
+  // Handle microphone recording and uploaded files
+  function handleVoiceFile(recordedFile: File | null) {
+
+    setFile(recordedFile)
+    setVoiceConsent(false)
+    setTranscript('')
+    setTranslation('')
+    setAudioUrl('')
+    setError('')
+  }
+
+  // Saaras: Speech to Text
   function transcribe() {
+
     if (!file || !voiceConsent) return
 
     run(async () => {
+
       const body = new FormData()
+
       body.append('file', file)
       body.append('language', source)
 
-      const result = await api<{ transcript: string }>(
-        '/voice/transcribe', 'POST', body
+      const result = await api<{
+        transcript: string
+      }>(
+        '/voice/transcribe',
+        'POST',
+        body
       )
+
+      if (!result.transcript?.trim()) {
+        throw new Error(
+          'No speech detected. Please record again.'
+        )
+      }
 
       setTranscript(result.transcript)
       setTranslation('')
@@ -230,207 +392,400 @@ function App() {
     })
   }
 
+  // Mayura: Translation
   function translate() {
+
+    if (!transcript.trim()) return
+
     run(async () => {
+
+      if (source === target) {
+        setTranslation(transcript)
+        setAudioUrl('')
+        return
+      }
+
+      if (transcript.length > 1000) {
+        throw new Error(
+          'Please shorten the transcript to 1000 characters.'
+        )
+      }
+
       const result = await api<{
         translated_text: string
-      }>('/voice/translate', 'POST', {
-        text: transcript,
-        source_language: source,
-        target_language: target
-      })
+      }>(
+        '/voice/translate',
+        'POST',
+        {
+          text: transcript,
+          source_language: source,
+          target_language: target
+        }
+      )
 
       setTranslation(result.translated_text)
       setAudioUrl('')
     })
   }
 
+  // Bulbul: Text to Speech
   function speak() {
+
+    if (!translation.trim()) return
+
     run(async () => {
-      const response = await fetch(API + '/voice/speak', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text: translation,
-          language: target,
-          speaker: 'priya'
-        })
-      })
+
+      const response = await fetch(
+        API + '/voice/speak',
+        {
+          method: 'POST',
+
+          headers: {
+            'Content-Type': 'application/json'
+          },
+
+          body: JSON.stringify({
+            text: translation,
+            language: target,
+            speaker: 'priya'
+          })
+        }
+      )
 
       if (!response.ok) {
         throw new Error('Audio generation failed')
       }
 
-      setAudioUrl(URL.createObjectURL(
-        await response.blob()
-      ))
+      const blob = await response.blob()
+
+      setAudioUrl(
+        URL.createObjectURL(blob)
+      )
     })
   }
 
+  // NEW: WhatsApp message sharing
+  function shareOnWhatsApp() {
+
+    if (!translation.trim()) return
+
+    const message = encodeURIComponent(translation)
+
+    window.open(
+      `https://wa.me/?text=${message}`,
+      '_blank',
+      'noopener,noreferrer'
+    )
+  }
+
   return (
+
     <div className="app">
+
+      {/* SIDEBAR */}
+
       <aside className="sidebar">
+
         <h1>Roots &amp; Rings</h1>
+
         <p>Closer to your roots.</p>
 
         <nav>
-          {['Family Circle', 'Memory Vault', 'Voice Bridge']
-            .map(item => (
-              <button
-                key={item}
-                className={tab === item ? 'active' : ''}
-                disabled={busy}
-                onClick={() => setTab(item)}
-              >
-                {item}
-              </button>
-            ))}
+
+          {[
+            'Family Circle',
+            'Memory Vault',
+            'Voice Bridge'
+          ].map(item => (
+
+            <button
+              key={item}
+              className={tab === item ? 'active' : ''}
+              disabled={busy}
+              onClick={() => {
+                setTab(item)
+                setError('')
+              }}
+            >
+              {item}
+            </button>
+
+          ))}
+
         </nav>
 
         <small>Powered by Sarvam AI</small>
+
       </aside>
 
+      {/* MAIN CONTENT */}
+
       <main>
+
         <header>
+
           <h2>{tab}</h2>
-          <p>Make every conversation meaningful.</p>
+
+          <p>
+            Make every conversation meaningful.
+          </p>
+
         </header>
 
         {busy && (
-          <div className="notice">Processing…</div>
+          <div className="notice">
+            Processing your request...
+          </div>
         )}
 
         {error && (
-          <div className="error" role="alert">{error}</div>
+          <div className="error" role="alert">
+            {error}
+          </div>
         )}
 
+        {/* FAMILY MEMBER SELECTION */}
+
         {tab !== 'Voice Bridge' && (
+
           <section className="panel">
+
             <h3>Your family</h3>
 
             <div className="family-grid">
+
               {members.map(member => (
+
                 <button
                   key={member.id}
                   disabled={busy}
+
                   className={
                     selectedId === member.id
-                      ? 'member selected' : 'member'
+                      ? 'member selected'
+                      : 'member'
                   }
+
                   onClick={() => selectMember(member.id)}
                 >
+
                   <span className="avatar">
                     {member.name.charAt(0).toUpperCase()}
                   </span>
+
                   <strong>{member.name}</strong>
+
                   <small>{member.relationship}</small>
+
                   <small>{member.language}</small>
+
                 </button>
+
               ))}
+
             </div>
 
             {!members.length && (
               <p>Add your first family member.</p>
             )}
+
           </section>
+
         )}
 
+        {/* FAMILY CIRCLE */}
+
         {tab === 'Family Circle' && (
+
           <>
+
+            {/* SMART CALL REMINDERS */}
+
+            <CallReminders
+              members={members}
+              onSelect={id => {
+                if (!busy) selectMember(id)
+              }}
+            />
+
+            {/* ADD OR EDIT FAMILY PROFILES */}
+
             <section className="panel">
-              <h3>{editId ? 'Edit profile' : 'Add family member'}</h3>
+
+              <h3>
+                {editId
+                  ? 'Edit profile'
+                  : 'Add family member'}
+              </h3>
 
               <form onSubmit={e => {
                 e.preventDefault()
                 saveMember()
               }}>
+
                 <div className="form-grid">
+
                   <label>
+
                     Name
-                    <input required
+
+                    <input
+                      required
                       value={form.name}
                       onChange={e => setForm({
-                        ...form, name: e.target.value
+                        ...form,
+                        name: e.target.value
                       })}
                     />
+
                   </label>
 
                   <label>
+
                     Relationship
-                    <input required
+
+                    <input
+                      required
                       value={form.relationship}
                       placeholder="Grandmother"
                       onChange={e => setForm({
-                        ...form, relationship: e.target.value
+                        ...form,
+                        relationship: e.target.value
                       })}
                     />
+
                   </label>
 
                   <label>
-                    Language
+
+                    Preferred language
+
                     <select
                       value={form.language}
                       onChange={e => setForm({
-                        ...form, language: e.target.value
+                        ...form,
+                        language: e.target.value
                       })}
                     >
+
                       {languages.map(([name]) => (
-                        <option key={name}>{name}</option>
+                        <option key={name}>
+                          {name}
+                        </option>
                       ))}
+
                     </select>
+
                   </label>
 
                   <label>
+
                     Last conversation
+
                     <input
                       value={form.last_call}
+                      placeholder="YYYY-MM-DD"
                       onChange={e => setForm({
-                        ...form, last_call: e.target.value
+                        ...form,
+                        last_call: e.target.value
                       })}
                     />
+
                   </label>
+
                 </div>
 
                 <label>
+
                   Interests
+
                   <textarea
                     value={form.interests}
                     onChange={e => setForm({
-                      ...form, interests: e.target.value
+                      ...form,
+                      interests: e.target.value
                     })}
                   />
+
                 </label>
 
-                <button className="primary" disabled={busy}>
-                  {editId ? 'Update member' : 'Add member'}
-                </button>
+                <div className="actions">
+
+                  <button
+                    className="primary"
+                    disabled={busy}
+                  >
+
+                    {editId
+                      ? 'Update member'
+                      : 'Add member'}
+
+                  </button>
+
+                  {editId && (
+
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setForm(emptyMember)
+                        setEditId(null)
+                      }}
+                    >
+                      Cancel edit
+                    </button>
+
+                  )}
+
+                </div>
+
               </form>
+
             </section>
 
+            {/* AI CONVERSATION SECTION */}
+
             {selected && (
+
               <section className="panel">
-                <h3>Reconnect with {selected.name}</h3>
-                <p>Last conversation: {selected.last_call}</p>
+
+                <h3>
+                  Reconnect with {selected.name}
+                </h3>
+
+                <p>
+                  Last conversation: {selected.last_call}
+                </p>
 
                 <div className="actions">
-                  <button className="primary"
-                    disabled={busy} onClick={generate}>
+
+                  <button
+                    className="primary"
+                    disabled={busy}
+                    onClick={generate}
+                  >
                     Generate conversation ideas
                   </button>
 
-                  <button disabled={busy}
+                  <button
+                    disabled={busy}
                     onClick={() => run(async () => {
+
                       await api(
                         `/family/members/${selected.id}/log-call`,
                         'POST'
                       )
+
                       await refreshMembers()
-                    })}>
+                    })}
+                  >
                     Mark call completed
                   </button>
 
-                  <button disabled={busy}
+                  <button
+                    disabled={busy}
                     onClick={() => {
+
                       setForm({
                         name: selected.name,
                         relationship: selected.relationship,
@@ -438,49 +793,98 @@ function App() {
                         interests: selected.interests,
                         last_call: selected.last_call
                       })
+
                       setEditId(selected.id)
-                    }}>
+                    }}
+                  >
                     Edit profile
                   </button>
 
-                  <button disabled={busy}
+                  <button
+                    disabled={busy}
                     onClick={() => {
+
                       if (!window.confirm(
                         'Delete this profile and its memories?'
                       )) return
 
                       run(async () => {
+
                         await api(
                           `/family/members/${selected.id}`,
                           'DELETE'
                         )
+
                         setSelectedId(null)
                         setMemories([])
                         setSuggestions('')
+                        setSuggestionAudio('')
+                        setMemoriesUsed(0)
+                        setStory('')
+                        setConsent(false)
+                        setEditId(null)
+                        setForm(emptyMember)
+
                         await refreshMembers()
                       })
-                    }}>
+                    }}
+                  >
                     Remove
                   </button>
+
                 </div>
 
                 {suggestions && (
+
                   <div className="result">
+
                     <h4>Personalized conversation</h4>
+
                     <small>
-                      Generated using {memoriesUsed} saved memories
+                      Generated using {memoriesUsed}
+                      {' '}saved memories
                     </small>
+
                     <p>{suggestions}</p>
+
+                    {/* NEW: LISTEN TO AI SUGGESTIONS */}
+
+                    <button
+                      className="primary"
+                      disabled={busy}
+                      onClick={speakSuggestions}
+                    >
+                      Listen to conversation suggestions
+                    </button>
+
+                    {suggestionAudio && (
+                      <audio
+                        controls
+                        src={suggestionAudio}
+                      />
+                    )}
+
                   </div>
+
                 )}
+
               </section>
+
             )}
+
           </>
+
         )}
 
+        {/* MEMORY VAULT */}
+
         {tab === 'Memory Vault' && selected && (
+
           <section className="panel">
-            <h3>Memories of {selected.name}</h3>
+
+            <h3>
+              Memories of {selected.name}
+            </h3>
 
             <textarea
               rows={5}
@@ -490,145 +894,312 @@ function App() {
             />
 
             <label className="check">
-              <input type="checkbox"
+
+              <input
+                type="checkbox"
                 checked={consent}
-                onChange={e => setConsent(e.target.checked)}
+                onChange={e =>
+                  setConsent(e.target.checked)
+                }
               />
-              I have permission to save and use this memory.
+
+              I have permission to save and use
+              this memory.
+
             </label>
 
-            <button className="primary"
-              disabled={busy || !consent || !story.trim()}
-              onClick={saveMemory}>
+            <button
+              className="primary"
+
+              disabled={
+                busy ||
+                !consent ||
+                !story.trim()
+              }
+
+              onClick={saveMemory}
+            >
               Save memory
             </button>
 
             {memories.map(memory => (
-              <article className="result" key={memory.id}>
-                <small>{new Date(
-                  memory.created_at
-                ).toLocaleDateString()}</small>
+
+              <article
+                className="result"
+                key={memory.id}
+              >
+
+                <small>
+                  {new Date(
+                    memory.created_at
+                  ).toLocaleDateString()}
+                </small>
+
                 <p>{memory.story}</p>
+
               </article>
+
             ))}
+
           </section>
+
         )}
 
+        {/* MULTILINGUAL VOICE BRIDGE */}
+
         {tab === 'Voice Bridge' && (
+
           <section className="panel">
-            <h3>Multilingual family voice bridge</h3>
+
+            <h3>
+              Multilingual family voice bridge
+            </h3>
 
             <div className="form-grid">
+
               <label>
+
                 Original language
-                <select value={source}
+
+                <select
+                  value={source}
+                  disabled={busy}
                   onChange={e => {
+
                     setSource(e.target.value)
+                    setTranscript('')
                     setTranslation('')
                     setAudioUrl('')
-                  }}>
+
+                  }}
+                >
+
                   {languages.map(([name, code]) => (
-                    <option key={code} value={code}>{name}</option>
+
+                    <option key={code} value={code}>
+                      {name}
+                    </option>
+
                   ))}
+
                 </select>
+
               </label>
 
               <label>
+
                 Recipient's language
-                <select value={target}
+
+                <select
+                  value={target}
+                  disabled={busy}
                   onChange={e => {
+
                     setTarget(e.target.value)
                     setTranslation('')
                     setAudioUrl('')
-                  }}>
+
+                  }}
+                >
+
                   {languages.map(([name, code]) => (
-                    <option key={code} value={code}>{name}</option>
+
+                    <option key={code} value={code}>
+                      {name}
+                    </option>
+
                   ))}
+
                 </select>
+
               </label>
+
             </div>
 
+            {/* DIRECT MICROPHONE RECORDING */}
+
+            <VoiceRecorder
+              file={file}
+              disabled={busy}
+              onRecording={handleVoiceFile}
+            />
+
+            {/* AUDIO FILE UPLOAD */}
+
             <label>
-              Upload voice recording (maximum 30 seconds)
-              <input type="file" accept="audio/*"
+
+              Or upload a voice recording
+              (maximum 30 seconds)
+
+              <input
+                type="file"
+                accept="audio/*,.m4a,.webm"
+                disabled={busy}
+
                 onChange={e => {
-                  setFile(e.target.files?.[0] || null)
-                  setVoiceConsent(false)
-                  setTranscript('')
-                  setTranslation('')
-                  setAudioUrl('')
+
+                  handleVoiceFile(
+                    e.target.files?.[0] || null
+                  )
+
+                  e.target.value = ''
+
                 }}
               />
+
             </label>
 
             <label className="check">
-              <input type="checkbox"
+
+              <input
+                type="checkbox"
                 checked={voiceConsent}
-                onChange={e => setVoiceConsent(e.target.checked)}
+                onChange={e =>
+                  setVoiceConsent(e.target.checked)
+                }
               />
-              I have permission to process this recording using Sarvam.
+
+              I have permission to process this
+              recording using Sarvam.
+
             </label>
 
-            <button className="primary"
-              disabled={busy || !file || !voiceConsent}
-              onClick={transcribe}>
+            {/* SAARAS SPEECH TO TEXT */}
+
+            <button
+              className="primary"
+
+              disabled={
+                busy ||
+                !file ||
+                !voiceConsent
+              }
+
+              onClick={transcribe}
+            >
               Transcribe with Saaras
             </button>
 
             <label>
+
               Original transcript
-              <textarea rows={5} value={transcript}
+
+              <textarea
+                rows={5}
+                value={transcript}
                 onChange={e => {
+
                   setTranscript(e.target.value)
                   setTranslation('')
                   setAudioUrl('')
+
                 }}
               />
+
             </label>
 
-            <button className="primary"
-              disabled={busy || !transcript.trim()}
-              onClick={translate}>
+            {/* MAYURA TRANSLATION */}
+
+            <button
+              className="primary"
+
+              disabled={
+                busy ||
+                !transcript.trim()
+              }
+
+              onClick={translate}
+            >
               Translate with Mayura
             </button>
 
             <label>
+
               Translated message
-              <textarea rows={5} value={translation}
+
+              <textarea
+                rows={5}
+                value={translation}
                 onChange={e => {
+
                   setTranslation(e.target.value)
                   setAudioUrl('')
+
                 }}
               />
+
             </label>
 
             <div className="actions">
-              <button className="primary"
-                disabled={busy || !translation.trim()}
-                onClick={speak}>
+
+              {/* BULBUL AUDIO PLAYBACK */}
+
+              <button
+                className="primary"
+
+                disabled={
+                  busy ||
+                  !translation.trim()
+                }
+
+                onClick={speak}
+              >
                 Listen using Bulbul
               </button>
 
+              {/* NEW: WHATSAPP SHARING */}
+
               <button
-                disabled={busy || !transcript.trim() || !selected}
+
+                disabled={
+                  busy ||
+                  !translation.trim()
+                }
+
+                onClick={shareOnWhatsApp}
+              >
+                Share on WhatsApp
+              </button>
+
+              {/* SAVE VOICE MESSAGE AS MEMORY */}
+
+              <button
+
+                disabled={
+                  busy ||
+                  !transcript.trim() ||
+                  !selected
+                }
+
                 onClick={() => {
+
                   setStory(transcript)
                   setConsent(false)
                   setTab('Memory Vault')
-                }}>
+
+                }}
+              >
                 Preserve as family memory
               </button>
+
             </div>
 
             {audioUrl && (
-              <audio controls src={audioUrl}/>
+              <audio controls src={audioUrl} />
             )}
+
           </section>
+
         )}
 
-        <footer>Built for the Sarvam Year-End Hackathon</footer>
+        <footer>
+          Built for the Sarvam Year-End Hackathon
+        </footer>
+
       </main>
+
     </div>
+
   )
 }
 

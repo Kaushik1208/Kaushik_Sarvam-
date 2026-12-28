@@ -81,7 +81,7 @@ def transcribe(
             "file": (
                 file.filename or "recording.wav",
                 audio,
-                file.content_type or "audio/wav"
+                (file.content_type or "audio/wav").split(";")[0].strip()
             )
         },
         data={
