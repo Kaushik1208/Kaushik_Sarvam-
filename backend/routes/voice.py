@@ -33,7 +33,7 @@ def sarvam_request(endpoint, **kwargs):
             headers={
                 "api-subscription-key": api_key
             },
-            timeout=90,
+            timeout=90, allow_redirects=False,
             **kwargs
         )
     except requests.RequestException:
@@ -42,7 +42,7 @@ def sarvam_request(endpoint, **kwargs):
     if not response.ok:
      raise HTTPException(
         status_code=502,
-        detail=f"Sarvam error {response.status_code}: {response.text}"
+        detail=f"Sarvam error {response.status_code}. Check input and account access."
     )
 
     return response.json()

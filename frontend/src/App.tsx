@@ -5,7 +5,7 @@ import CallReminders from './CallReminders'
 import './App.css'
 
 const API = import.meta.env.VITE_API_URL ||
-  'http://127.0.0.1:8000'
+  (import.meta.env.DEV ? 'http://127.0.0.1:8000' : '')
 
 const languages = [
   ['English', 'en-IN'],
@@ -79,10 +79,46 @@ async function api<T>(
   return data as T
 }
 
-function App() {
+function App({initialTab='Family Circle'}:{initialTab?:string}) {
 
+  const [large, setLarge] = useState(false)
+  const [card,setCard] = useState<{id:number,question:string,review:string}|null>(null)
+  const [raw,setRaw] = useState('')
+  const [phone,setPhone] = useState('')
+  const [note,setNote] = useState('')
+  const agent = import.meta.env.VITE_AGENT_URL as string | undefined
+  const sample = 'At Sankranti, Ammamma taught me to make ariselu. We used a brass cup to measure the rice.'
+  function follow(id:number) {
+    run(async()=>{
+      const result=await api<{question:string, review:string}>('/stories/'+id+'/next','POST')
+      setCard({...result,id})
+    })
+  }
+  function demo(){
+    run(async()=>{
+      const {id}=await api<{id:number}>('/family/members','POST',{name:'Ammamma',relationship:'Grandmother',language:'Telugu',interests:'Recipes and festivals',last_call:new Date(Date.now()-9*86400000).toISOString()})
+      await api('/family/members/'+id+'/memories','POST',{story:sample})
+      await refreshMembers()
+      selectMember(id)
+      setTab('Memory Vault')
+    })
+  }
+  function dictate(){
+    if(!file || !voiceConsent) return
+    const data=new FormData()
+    data.append('file',file)
+    data.append('language',source)
+    run(async()=>{
+      const r=await api<{text:string,transcript:string,degraded?:string}>('/stories/dictate','POST',data)
+      setRaw(r.transcript)
+      setTranscript(r.text || r.transcript)
+      setTranslation('')
+      setAudioUrl('')
+      if(r.degraded) setError('Only the raw transcript was available. Review it before sharing.')
+    })
+  }
   // Navigation
-  const [tab, setTab] = useState('Family Circle')
+  const [tab, setTab] = useState(initialTab)
 
   // Family profiles
   const [members, setMembers] = useState<Member[]>([])
@@ -220,6 +256,9 @@ function App() {
   function selectMember(id: number) {
 
     if (selectedId === id) return
+    setCard(null)
+    setPhone('')
+    setNote('')
 
     setSelectedId(id)
     setSuggestions('')
@@ -352,6 +391,7 @@ function App() {
   // Handle microphone recording and uploaded files
   function handleVoiceFile(recordedFile: File | null) {
 
+    setRaw('')
     setFile(recordedFile)
     setVoiceConsent(false)
     setTranscript('')
@@ -386,6 +426,7 @@ function App() {
         )
       }
 
+      setRaw('')
       setTranscript(result.transcript)
       setTranslation('')
       setAudioUrl('')
@@ -480,7 +521,7 @@ function App() {
 
   return (
 
-    <div className="app">
+    <div className={large?'app large':'app'}>
 
       {/* SIDEBAR */}
 
@@ -514,6 +555,8 @@ function App() {
 
         </nav>
 
+        <button onClick={()=>setLarge(!large)}>{large?'Standard text':'Aa  Large text'}</button>
+        {agent?.startsWith('https://') && <p><a href={agent} target="_blank" rel="noreferrer">Talk to our voice agent ↗</a></p>}
         <small>Powered by Sarvam AI</small>
 
       </aside>
@@ -527,7 +570,7 @@ function App() {
           <h2>{tab}</h2>
 
           <p>
-            Make every conversation meaningful.
+            {tab==='Family Circle'?'Pick up where you left off.':tab==='Memory Vault'?'Keep the original words. Find your next question.':'Speak in one language. Listen in another.'}
           </p>
 
         </header>
@@ -544,6 +587,20 @@ function App() {
           </div>
         )}
 
+        {tab==='Family Circle' && <section className="hero">
+          <small>THE NEXT CALL</small>
+          <h3>{selected ? 'Call '+selected.name : 'Start with a story.'}</h3>
+          {selected ? <>
+            <p>{memories[0]?.story.slice(0,220) || 'Ask about a small detail they remember from home.'}</p>
+            <div className="actions"><button disabled={busy} onClick={()=>setTab('Memory Vault')}>Continue the story →</button>
+            <button onClick={()=>setTab('Voice Bridge')} disabled={busy}>Record a reply</button></div>
+            <details><summary>Open phone dialer</summary>
+              <label>Number for this call only<input type="tel" value={phone} onChange={e=>setPhone(e.target.value)}/></label>
+              {/^[+]?\d{7,15}$/.test(phone.replace(/ /g,'')) && <a href={'tel:'+phone.replace(/ /g,'')}>Dial {selected.name}</a>}
+            </details>
+          </> : <><p>Try a fictional family story about a brass cup and a Sankranti recipe, or add someone below.</p>
+          <button onClick={demo} disabled={busy}>Try Ammamma’s story →</button></>}
+        </section>}
         {/* FAMILY MEMBER SELECTION */}
 
         {tab !== 'Voice Bridge' && (
@@ -610,8 +667,8 @@ function App() {
 
             {/* ADD OR EDIT FAMILY PROFILES */}
 
-            <section className="panel">
-
+            <details className="panel" key={editId ?? 'new'} open={!!editId || members.length===0}>
+              <summary>{editId?'Edit family profile':'+ Add a family member'}</summary>
               <h3>
                 {editId
                   ? 'Edit profile'
@@ -741,7 +798,7 @@ function App() {
 
               </form>
 
-            </section>
+            </details>
 
             {/* AI CONVERSATION SECTION */}
 
@@ -815,6 +872,8 @@ function App() {
                           'DELETE'
                         )
 
+                        setPhone('')
+                        setCard(null)
                         setSelectedId(null)
                         setMemories([])
                         setSuggestions('')
@@ -889,7 +948,8 @@ function App() {
             <textarea
               rows={5}
               value={story}
-              placeholder="Write a family story..."
+              disabled={busy}
+              placeholder="Write a family story..." 
               onChange={e => setStory(e.target.value)}
             />
 
@@ -922,6 +982,23 @@ function App() {
               Save memory
             </button>
 
+            <details><summary>Import a family letter</summary>
+              <p>With permission, send a short PDF, JPG or PNG to Document AI. Review the extracted text above before saving.</p>
+              <input type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={busy} onChange={e=>{
+                const f=e.target.files?.[0]
+                e.target.value=''
+                if(!f || !window.confirm('Send this file to Sarvam for extraction?')) return
+                run(async()=>{
+                  const data=new FormData()
+                  data.append('file',f)
+                  const result=await api<{text:string,status:string}>('/stories/letter','POST',data)
+                  setStory(prev=>[prev,result.text].filter(Boolean).join('\n'))
+                  setConsent(false)
+                  if(result.status!=='completed') setError('Partial result. Review the missing sections.')
+                })
+              }}/>
+            </details>
+            <h3>Story timeline</h3>
             {memories.map(memory => (
 
               <article
@@ -936,6 +1013,27 @@ function App() {
                 </small>
 
                 <p>{memory.story}</p>
+                <div className="actions">
+                  <button className="primary" disabled={busy} onClick={()=>follow(memory.id)}>Ask about this next</button>
+                  <button disabled={busy} onClick={()=>{
+                    if(window.confirm('Permanently remove this memory?')) run(async()=>{
+                      await api('/stories/'+memory.id,'DELETE')
+                      setMemories(prev=>prev.filter(m=>m.id!==memory.id))
+                      setSuggestions('');setSuggestionAudio('');setCard(null);setNote('')
+                    })
+                  }}>Delete</button>
+                </div>
+                {card?.id===memory.id && <>
+                  <h4>For your next call</h4><p>{card.question}</p>
+                  <small>Prism review · {card.review} · Check the question yourself before using it.</small>
+                  <div className="actions"><button onClick={()=>{setTab('Voice Bridge')}}>Record the answer</button>
+                  <button onClick={()=>{setStory(prev=>prev+'\nQ: '+card.question+'\nA: ');setConsent(false);window.scrollTo(0,0)}}>Write the answer</button></div>
+                </>}
+                <details><summary>Plan a reunion with Cowork</summary>
+                <p>Review this brief before manually pasting it into Indus Cowork.</p>
+                <textarea readOnly value={'Prepare three interview questions and a 10-minute reunion activity from this memory. Do not add facts. Memory: '+memory.story}/>
+                <button onClick={e=>{const area=e.currentTarget.previousElementSibling as HTMLTextAreaElement;area.select(); navigator.clipboard?.writeText(area.value).then(()=>setNote('Brief copied')).catch(()=>setNote('Press Command+C to copy'))}}>Copy brief</button> {note}
+                </details>
 
               </article>
 
@@ -966,6 +1064,7 @@ function App() {
                   disabled={busy}
                   onChange={e => {
 
+                    setRaw('')
                     setSource(e.target.value)
                     setTranscript('')
                     setTranslation('')
@@ -1079,12 +1178,14 @@ function App() {
             >
               Transcribe with Saaras
             </button>
+            <button onClick={dictate} disabled={!file || !voiceConsent || busy}>Clean up with Dictate</button>
+            {raw && <details><summary>Compare original words</summary><p>{raw}</p></details>}
 
             <label>
 
               Original transcript
 
-              <textarea
+              <textarea disabled={busy}
                 rows={5}
                 value={transcript}
                 onChange={e => {
@@ -1117,7 +1218,7 @@ function App() {
 
               Translated message
 
-              <textarea
+              <textarea disabled={busy}
                 rows={5}
                 value={translation}
                 onChange={e => {
@@ -1173,13 +1274,13 @@ function App() {
 
                 onClick={() => {
 
-                  setStory(transcript)
+                  setStory(prev=>[prev.trim(),transcript].filter(Boolean).join('\n'))
                   setConsent(false)
                   setTab('Memory Vault')
 
                 }}
               >
-                Preserve as family memory
+                Review in {selected?.name}’s memories
               </button>
 
             </div>

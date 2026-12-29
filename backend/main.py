@@ -10,7 +10,8 @@ app = FastAPI(
     version="0.1.0",
     
 )
-app.include_router(family_router)
+from backend.routes.stories import router as stories_router
+app.include_router(stories_router)
 app.include_router(family_router)
 app.include_router(voice_router)
 
@@ -67,5 +68,34 @@ def conversation_starter(data: ConversationRequest):
     except Exception as e:
         raise HTTPException(
             status_code=502,
-            detail=str(e)
+            detail="Conversation service unavailable"
         )
+
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
+from fastapi import Request
+import os, secrets, base64
+
+dist = Path(__file__).resolve().parents[1]/'frontend'/'dist'
+
+@app.middleware("http")
+async def private_demo(request: Request, call_next):
+    password = os.getenv("DEMO_PASSWORD")
+    if password and request.method != 'OPTIONS':
+        expected='Basic '+base64.b64encode(('judge:'+password).encode()).decode()
+        if not secrets.compare_digest(request.headers.get('authorization','').encode(),expected.encode()):
+            return Response(status_code=401,headers={'WWW-Authenticate':'Basic realm="Roots"'})
+    if request.url.path=='/' and dist.joinpath('index.html').exists():
+        return FileResponse(dist/'index.html',headers={'Cache-Control':'no-store'})
+    response = await call_next(request)
+    if not request.url.path.startswith("/assets/"):
+        response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+from fastapi.responses import Response
+if (dist/'assets').exists():
+    app.mount('/assets',StaticFiles(directory=dist/'assets'))
+
+from backend.routes.chat import router as chat_router
+app.include_router(chat_router)

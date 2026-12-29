@@ -251,4 +251,35 @@ footer {
 
 .recorder-box h3 {
   color: #884d36;
-}
+}:root{background:#f6f4ed;color:#233e36;font-family:system-ui,sans-serif}
+.app{grid-template-columns:245px minmax(0,1fr)}
+.sidebar{background:#173d34;color:#fff9e9;padding:42px 22px}
+.sidebar h1{font-weight:400;letter-spacing:-1px}
+.sidebar p,.sidebar small{color:#d5e2cd}
+.sidebar small{display:block;margin-top:26px}
+.sidebar a,.hero a{color:inherit}
+nav button.active,button.primary{background:#974324;color:white}
+button{font-size:.95em;font-weight:550;transition:background .2s}
+button:hover:not(:disabled){box-shadow:0 0 0 2px #d59a69}
+header h2,h3{font-weight:500;letter-spacing:-.035em}
+main{max-width:1050px;min-width:0}
+.hero{position:relative;isolation:isolate;overflow:hidden;border-radius:22px;background:#224f43;color:#fff7db;padding:34px;margin-bottom:24px}
+.hero:after{content:'';position:absolute;z-index:-1;right:-110px;top:-80px;width:430px;height:430px;border-radius:49% 51% 47% 53%;background:repeating-radial-gradient(ellipse at center,#e8bf7900 0 12px,#e8bf7933 13px 14px);transform:rotate(24deg) scaleX(.87)}
+.hero small{letter-spacing:.18em;color:#ffdaa2}
+.hero h3{font-size:clamp(29px,4vw,42px);margin:12px 0}
+.hero p{max-width:560px;line-height:1.55}
+.hero details{margin-bottom:0}
+.panel{background:#fffefa;border-color:#e4e1d6}
+details{margin:18px 0}
+summary{font-weight:600;cursor:pointer}
+summary+h3{display:none}
+.reminder-card{padding:18px;border-radius:12px;background:#eff3ec;margin:10px 0}
+.due{background:#fcf1dd;border-left:4px solid #b15830}
+.result{background:#eef3eb;border-color:#285544}
+.large{font-size:21px}
+.large label,.large input,.large select,.large textarea{font-size:19px}
+.large button{min-height:54px}
+input,select,textarea{max-width:100%;min-width:0}
+p,strong,small,h3{overflow-wrap:anywhere}
+.actions{gap:12px}
+@media(max-width:760px){.app{display:block}.sidebar{padding:16px}.sidebar small,.sidebar p{display:none}nav{display:flex;flex-direction:row;flex-wrap:wrap;margin:12px 0}nav button{padding:10px 7px;font-size:14px}main,.panel,.hero{padding:16px}.form-grid{display:block}.member{min-width:0;padding:12px}.large .family-grid{display:block}.large .member{width:100%}}

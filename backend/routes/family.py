@@ -1,4 +1,5 @@
 
+import os
 import sqlite3
 from pathlib import Path
 from datetime import datetime, timezone
@@ -9,11 +10,12 @@ from backend.services.sarvam import generate_conversation
 
 router = APIRouter(prefix="/family", tags=["Family"])
 
-DB_PATH = Path(__file__).resolve().parents[1] / "roots.db"
+DB_PATH = Path(os.environ.get("ROOTS_DB_PATH", str(Path(__file__).resolve().parents[1] / "roots.db")))
+DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 
 def connect():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=15)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn

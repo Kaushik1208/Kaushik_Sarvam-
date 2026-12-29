@@ -1,5 +1,5 @@
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
 type Member = {
   id: number
@@ -16,6 +16,8 @@ export default function CallReminders({
   members,
   onSelect
 }: Props) {
+  const [now,setNow]=useState(()=>Date.now())
+  useEffect(()=>{const id=setInterval(()=>setNow(Date.now()),60000);return ()=>clearInterval(id)},[])
   const [intervals, setIntervals] = useState<
     Record<number, number>
   >(() => {
@@ -50,7 +52,7 @@ export default function CallReminders({
     }
 
     return Math.max(0, Math.floor(
-      (Date.now() - date.getTime()) / 86400000
+      (now - date.getTime()) / 86400000
     ))
   }
 

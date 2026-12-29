@@ -7,3 +7,17 @@ node_modules/
 dist/
 *.db
 .DS_Store
+*.db-*
+*.m4a
+*.mp4
+*.wav
+*.webm
+.vercel/
+deploy/vercel-gateway/
+
+.env.*
+!.env.example
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
