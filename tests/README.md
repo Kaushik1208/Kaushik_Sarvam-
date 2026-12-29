@@ -18,3 +18,13 @@ In shell B:
 The fixture translation is simulated. Do not point this test at a live family
 database; it creates synthetic accounts. The test checks layouts and private
 messages, not media connectivity. Stop the fixture server when done.
+
+Day 5 server-side tests (mocked provider):
+```bash
+python tests/day5_api.py
+python tests/studio_api.py
+```
+The new Day 5 browser regression uses the locally built frontend, mocked
+provider calls and an isolated test database. Run `python tests/browser_day5.py`
+after reading its setup options. See the live evidence document for actual
+provider results; fixture responses do not count as live product usage.

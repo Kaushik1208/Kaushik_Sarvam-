@@ -1,0 +1,61 @@
+.day5-dialog {
+  margin: auto; width: min(760px, calc(100vw - 28px)); max-width: 100%; max-height: 90dvh;
+  color: #173d34; background: #fffdf8; border: 1px solid #d6e0d5;
+  border-radius: 20px; padding: 0; overflow: auto; box-shadow: 0 24px 80px #13282166;
+  font: 16px/1.5 system-ui, sans-serif;
+}
+.day5-dialog::backdrop { background: #13282193; }
+.day5-dialog-inner { min-width: 0; }
+.day5-header {
+  display: flex; justify-content: space-between; gap: 12px; align-items: flex-start;
+  background: #173d34; color: #fffaf0; padding: 23px 25px 17px; border-radius: 19px 19px 0 0;
+}
+.day5-header h2 { margin: 5px 0 2px; font-family: Georgia, serif; font-size: clamp(23px,4vw,32px); font-weight: 500; }
+.day5-header p { margin: 0; color: #dce9d7; font-size: 15px; }
+.day5-kicker { display: flex; gap: 6px; align-items: center; color: #497363; font-size: 12px; font-weight: 650; letter-spacing: .025em; }
+.day5-header .day5-kicker { color: #efc995; letter-spacing: .1em; }
+.day5-close { min-width: 44px; min-height: 44px; display: grid; place-content: center; color: #fff; background: #ffffff20; border: none; border-radius: 11px; padding: 8px; }
+.day5-navigation { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 11px 18px; border-bottom: 1px solid #dfe5dc; background: #f0f4ed; }
+.day5-nav-button { display: inline-flex; align-items: center; gap: 6px; justify-content: center; border: 1px solid transparent; min-height: 44px; padding: 8px 10px; border-radius: 9px; background: transparent; color: #214b3e; font: inherit; font-size: 14px; font-weight: 650; }
+.day5-nav-button[aria-pressed=true] { background: #235e4f; color: #fff; }
+.day5-content { padding: 23px 25px; min-width: 0; }
+.day5-section { min-width: 0; color: #1f473a; }
+.day5-section h3 { font: 500 23px/1.25 Georgia,serif; margin: 0 0 6px; }
+.day5-section h4 { margin: 12px 0 4px; font-size: 16px; }
+.day5-section p { margin: 7px 0 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.day5-section small { display: block; line-height: 1.5; color: #4b6558; }
+.day5-context { padding: 10px 12px; border-radius: 10px; background: #f0f3ed; color: #295345; }
+.day5-label { display: block; margin: 12px 0; color: #254b3d; font-size: 15px; font-weight: 600; }
+.day5-label :is(input,select,textarea) { width: 100%; display: block; padding: 10px 12px; margin: 5px 0 0; font: inherit; font-weight: 400; color: #173d34; background: #fff; border: 1px solid #afc6b8; border-radius: 10px; min-height: 44px; }
+.day5-consent { display: flex; align-items: flex-start; gap: 9px; background: #f8efd9; color: #4b4530; padding: 11px 12px; margin: 14px 0; border-radius: 10px; font-size: 15px; font-weight: 500; }
+.day5-consent input { flex: 0 0 auto; width: 20px; height: 20px; margin: 2px 0 0; accent-color: #235e4f; }
+.day5-button, .day5-link { display: inline-flex; justify-content: center; align-items: center; gap: 6px; min-height: 44px; padding: 9px 14px; border-radius: 10px; color: #173d34; font: inherit; font-size: 15px; font-weight: 600; background: #eef3ed; border: 1px solid #c9d9cc; text-decoration: none; max-width: 100%; white-space: normal; }
+.day5-primary { background: #235e4f; border-color: #235e4f; color: #fff; }
+.day5-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.day5-button:disabled { opacity: .55; cursor: not-allowed; }
+.day5-results { margin-top: 15px; }
+.day5-result-card { padding: 13px 14px; border-radius: 11px; background: #f0f5ed; border: 1px solid #dce6d9; margin: 12px 0; }
+.day5-result-card > :first-child { margin-top: 0; }
+.day5-result-card ul { padding-inline-start: 22px; margin: 8px 0; }
+.day5-result-card li { margin-bottom: 5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.day5-error { border-radius: 9px; background: #fbe5df; color: #9c3026; padding: 10px; overflow-wrap: anywhere; }
+.day5-copy-status { padding: 0 8px; color: #486959; font-size: 14px; }
+.day5-footer { color: #577368; padding: 12px 25px; background: #f5f5ee; border-top: 1px solid #e0e5db; font-size: 13px; text-align: left; }
+.day5-dialog :is(button, a, input,select,textarea):focus-visible, .day5-section :is(button,a,input,select,textarea):focus-visible { outline: 3px solid #ae7144; outline-offset: 2px; }
+@media (max-width: 600px) {
+  .day5-dialog { width: calc(100vw - 12px); max-height: calc(100dvh - 12px); border-radius: 13px; }
+  .day5-header { padding: 16px; border-radius: 12px 12px 0 0; }
+  .day5-navigation { padding: 8px 10px; gap: 4px; }
+  .day5-nav-button { font-size: 13px; padding: 7px; flex: 1 0 auto; }
+  .day5-content { padding: 16px; }
+  .day5-button, .day5-link { min-height: 44px; }
+  .day5-consent { font-size: 14px; }
+  .day5-footer { padding: 10px 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .day5-dialog * { transition: none; scroll-behavior: auto; }
+}
+.day5-rehearsal { border-top: 1px solid #dce6d9; padding-top: 14px; margin-top: 20px; }
+.day5-recording { padding: 12px; border: 1px solid #cedecf; border-radius: 10px; background: #fffefa; }
+.day5-recording .recorder-box { padding: 14px; margin-top: 12px; margin-bottom: 12px; }
+.day5-result-card audio { width: 100%; margin: 12px 0 0; }

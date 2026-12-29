@@ -33,7 +33,7 @@ def account(data:Login):
     name=data.name.strip()
     if not name: raise HTTPException(422,'Enter a name')
     with connect() as db:
-        row=db.execute('SELECT * FROM people WHERE name=?',(name,)).fetchone()
+        row=db.execute('SELECT * FROM people WHERE lower(name)=lower(?)',(name,)).fetchone()
         if data.create_account and row: raise HTTPException(409,'Name taken. Sign in or choose another.')
         salt=row['salt'] if row else secrets.token_bytes(16)
         key=hashlib.pbkdf2_hmac('sha256',data.password.encode(),salt,600000)
@@ -105,7 +105,7 @@ def translate(mid:int,target:str,uid:int=Depends(user)):
     result=sarvam_request('/translate',json={'model':'mayura:v1','input':text,'source_language_code':'auto','target_language_code':target,'mode':'classic-colloquial'})
     translated=result.get('translated_text')
     if not translated: raise HTTPException(502,'No translation returned.')
-    with connect() as db: db.execute('INSERT OR REPLACE INTO versions VALUES(?,?,?)',(mid,cache_target,translated))
+    with connect() as db: db.execute('INSERT INTO versions VALUES(?,?,?) ON CONFLICT(post,target) DO UPDATE SET body=excluded.body',(mid,cache_target,translated))
     return translated
 
 @router.post('/signal')

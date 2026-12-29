@@ -21,3 +21,5 @@ deploy/vercel-gateway/
 *.sqlite3
 *.sqlite-*
 *.sqlite3-*
+.vercel
+.env*

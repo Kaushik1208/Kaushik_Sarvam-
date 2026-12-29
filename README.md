@@ -1,63 +1,118 @@
 # Roots & Rings
-**Call Family More • Sarvam Year-End Hackathon**
+**Call Family More · Sarvam Year-End Hackathon · Day 5**
 
-What happened to the brass cup Ammamma used to measure rice? A family story becomes a reason to call again. Select one memory, see the words that inspired the question, review a suggested follow-up, then save the answer with permission. The original stays intact.
+[Try the live application](https://roots-and-rings-sarvam.vercel.app) · [Live integration evidence](docs/DAY5_LIVE_CHECKS.md)
 
-## Mac quick start
-Extract the ZIP into its own directory. Keep your original project as a backup. Open Terminal in this folder. Use Python 3.11 or 3.12 with venv support.
+Roots & Rings is an accessible multilingual family conversation and memory assistant. A Telugu message can become an English conversation, a small memory can lead to the next meaningful call, and a family gathering can begin with a reviewed planning brief. The original words stay intact.
 
-    cp -n .env.example .env
-    open -e .env
+## Features
 
-Enter SARVAM_API_KEY in .env, save, then run:
+- **Family chat:** One-to-one chats and a shared family room; attachments, voice notes, per-user reading/writing languages, inline translation, optional automatic translation, a large-text setting, and experimental call controls.
+- **Smart replies:** Generate three conversation-aware drafts in your preferred language. Pick a draft, review/edit it, and send manually.
+- **Conversation summary:** Review recent messages from the selected chat, key topics and gentle follow-ups. Not an automatic transcript or a summary of the entire conversation.
+- **Family Memory Vault:** Save a fictional story with permission; request several questions using the selected story and bounded related memories. Prism reviews suggested questions for grounding. Always check the model review yourself. The original single-story endpoint remains available.
+- **Voice Bridge:** Record or upload consented audio, transcribe with Saaras, refine with Dictate, translate with Mayura, and listen with Bulbul. Import a consented letter through Document AI, then review before saving.
+- **Family Conversation Coach:** Practice with Sarvam 105B in your chosen language, prepare a roleplay prompt, transcribe a short consented practice recording with Saaras, and request Bulbul playback of the coach response. A separately published Sarvam Voice Agent can be connected through a configured HTTPS URL. The in-app text and recorded-voice rehearsal is not a live Voice Agents session.
+- **Family Story Studio:** Review/edit a short story and downloadable production brief, with a manual Content Studio handoff. The genuine asynchronous dubbing API supports short, single-speaker PCM WAV clips, a preset voice (no cloning), and audio/subtitle exports. New paid dubbing jobs are disabled by default pending entitlement and credit confirmation.
+- **Family Reunion Planner:** Sarvam 105B drafts an editable reunion brief; explicitly review/copy it into signed-in Indus Cowork. Cowork has no documented public task-submission API in this workflow, and no invitation, booking, message, or external task is sent automatically.
+- **Family Circle:** Family profiles, call reminders, optional manual dialer and follow-up reminders. Experimental browser voice/video calls require two online browsers, microphone/camera permissions, and compatible networks; no TURN relay is included.
 
-    bash Start.command
+### Demo walkthrough
+1. Join using a fictional name and a strong unique demo password. Open the app in a second browser to create another fictional member.
+2. Send a message in Telugu, view its English translation, then open **Family AI tools** in the selected chat. Generate smart replies and summary after reviewing the consent prompt.
+3. Open **Family tools & memories**, try Ammamma's fictional story, and request follow-up suggestions in the Memory Vault. Review the Prism label and write a new memory only with permission.
+4. Explore the Coach rehearsal, Story Studio and Reunion Planner from chat shortcuts. A manual external-product handoff is labeled as such.
+5. Try a short fictional recording or letter in Voice Bridge, then review the output before sharing or saving. Return to Family Circle to choose whom to call next.
 
-Visit http://127.0.0.1:8000. The bundle already contains the built UI. No second terminal is needed. Stop previous Uvicorn servers first. With no key you can test local storage, the sample, reminders and the dialer. AI calls require access and consume credits. Swagger is at /docs.
+## Architecture
 
-## Chat edition — V3 readability & translation update
+```mermaid
+flowchart TD
+  UI["React + TypeScript / Vite<br/>Responsive chat and family tools"]
+  API["FastAPI same-origin API<br/>Session auth and public-demo quota"]
+  DB["Persistent PostgreSQL on Vercel<br/>SQLite in local development"]
+  TF["Token Factory<br/>Sarvam 105B + Prism"]
+  V["Saaras · Dictate · Mayura · Bulbul"]
+  D["Document AI"]
+  CS["Content Studio dubbing<br/>Feature flag + scoped jobs"]
+  H["Voice Agents / Indus Cowork<br/>User-reviewed external handoff"]
+  UI --> API
+  API --> DB
+  API --> TF
+  API --> V
+  API --> D
+  API --> CS
+  UI -.-> H
+```
 
-The chat page uses a responsive font scale for wide displays, an Aa large-text control, a permanently visible message composer, scrollable shortcuts, network recovery status and independent reading and writing language controls. Use Command + 0 to reset browser zoom. Translation detects the actual text language; stale translations from older versions are ignored. Share the invitation link only with household members who can reach the server.
+- Frontend: `frontend/src/Chat.tsx`, `Day5Tools.tsx`, `StoryStudio.tsx`, `App.tsx`, and existing voice/call components.
+- Backend: `backend/routes/chat.py`, `family.py`, `stories.py`, `voice.py`, `day5.py`, `studio.py`; `backend/database.py` selects SQLite or PostgreSQL without destructive migration.
+- Smart replies and summaries select bounded text from the authenticated user's active conversation on the server; related memories are restricted to the selected relative. No generated result is automatically sent or saved. Audio or attachments are not included in chat-summary prompts.
+- In public-demo mode, existing session authentication protects family and AI routes, and AI requests are limited daily. Studio jobs additionally require consent, one fictional speaker, up to 30 seconds/3 MB, ownership-based lookup, and restricted daily quotas. Signed download URLs are short-lived and are not included in logs or repository evidence.
+- Deployment: existing Vercel FastAPI project and persistent PostgreSQL configuration. Public-demo data is isolated from the earlier password-protected schema. No existing database or environment settings need to be replaced.
 
-Deployment: see [deploy/README.md](deploy/README.md) for persistent hosting and the Vercel gateway.
+## Sarvam integration status
 
-Create two different accounts in a regular window and an incognito window on the same computer. Select the other person and send a Telugu message. Set the receiver's reading language to English, translate and compare with the original. Try a voice note without a caption for transcription. Translate a reply before sending. Open More shortcuts or Family tools & memories for the original demo below.
+See [sanitized live checks](docs/DAY5_LIVE_CHECKS.md) for provider-backed evidence and Day 5 release-candidate regression. These checks used fictional data only, not private family records.
 
-Use fictional data only. One server represents one household. Registration is open within the demo, the family room and memory vault are shared and legacy endpoints do not enforce chat accounts. Saving a DM to the vault shares it. Data is stored in SQLite without end-to-end encryption. Translation sends content to Sarvam and uses credits. Auto translation covers the latest 20 messages in the selected chat, including your own. Bulk translation covers loaded messages. Audio with a caption uses the caption. Photo contents, interface labels and live calls are outside chat translation.
+| Product | Implementation | Evidence |
+|---|---|---|
+| Sarvam 105B | Conversation starters, replies, summaries, coaching, reunion brief, memory questions | Live question generation, smart replies, summary, coach, rehearsal, reunion and contextual follow-ups verified |
+| Token Factory | API access for 105B and Prism | Verified through 105B call, not separate inference |
+| Sarvam Prism | Review grounded memory questions | Live Grounded responses verified (including three contextual questions) |
+| Saaras | Speech-to-text | Live fictional WAV transcribed |
+| Bulbul | Speech playback | Live WAV produced |
+| Dictate | Transcript refinement | Live fictional recording processed |
+| Mayura / Sarvam Translate | Multilingual chat and draft translation | Live Telugu translation returned |
+| Document AI | Extract a fictional letter for review | Live PDF extraction completed |
+| Voice Agents | Published agent handoff + 105B text rehearsal | Requires separately configured published agent and workspace access; Voice Agents live session not verified |
+| Content Studio | Real dubbing API lifecycle plus manual storyboard/brief | Lifecycle tested with mocks; live jobs disabled until credits/entitlement confirmed |
+| Indus Cowork | Editable reunion brief and manual handoff | Brief generation is 105B, not Cowork execution; signed-in Cowork task not verified |
 
-Experimental WebRTC calls require both accounts online and microphone/camera permission. Media connection timed out during testing. No TURN relay is included. Use voice notes for the demo. This local build does not sync WhatsApp contacts or messages. Use localhost for browser permissions.
+Only claim products that have actually been run in your account. [Voice Agents configuration](docs/agent.md) · [Sarvam dubbing API](https://docs.sarvam.ai/creative/api/dubbing/overview) · [Indus Cowork](https://www.sarvam.ai/products/indus-cowork).
 
-## A 90-second demonstration inside Family tools
-1. Start with a clean database. Choose Try Ammamma’s story. Show the original line about the brass cup. Everything in this example is fictional.
-2. Click Ask about this next. Point to the source story and the generated question. Prism provides a second model opinion, never proof of accuracy. Discard any unsupported question. If Prism fails, the UI explicitly labels it unavailable.
-3. Choose Write the answer. Add a detail such as “Her sister gave it to her.” Review and save with consent. Select that new memory for a different follow-up. Alternatively record the response via Voice Bridge.
-4. Use a 5–10 second Telugu recording of your own. Preview, approve, transcribe, translate into English and play. Compare Dictate with the original. Save the reviewed text under the right person. WhatsApp prepares text only and passes it to WhatsApp when clicked.
-5. Return to Family Circle, choose the contact and open the phone dialer on a supported phone. No call is placed automatically. Mark completion manually and check the reminder. Large text is available in the navigation.
+## Local development (Mac / Linux)
 
-## Integration evidence and checks
-Only select services you actually ran in your account. No live provider credentials, signed media links or family data belong in the repo.
-* Token Factory hosts the 105B and Prism calls. It is not a third independent model. See backend/services/sarvam.py and backend/routes/stories.py.
-* Sarvam 105B creates suggestions from up to five memories, or one follow-up from the chosen memory (first 4,000 characters). Prism classifies that follow-up as Grounded or Revise. Verify both calls with the sample.
-* Saaras, Mayura and Bulbul handle transcription, translation and playback in backend/routes/voice.py. Start with Telugu ↔ English. The language dropdown does not guarantee all pair combinations. Recordings stop near 28 seconds. Uploads should be under 30 seconds and 10 MB. Keep translation below 1,000 characters.
-* Dictate and Document AI live in backend/routes/stories.py. Try a spoken self-correction, then a short printed letter photo. Review before saving. Document parsing polls for roughly a minute plus request time. Check job status before retrying a timeout.
-* Optional Content Studio companion: dub.py uses the Sarvam dubbing API separately. With a consented MP4 and an authorized preset voice ID, run .venv/bin/python -m pip install sarvamai==0.1.52 then .venv/bin/python dub.py story.mp4 PRESET_ID --consent. Defaults to Telugu to English. This starts a billable job, disables cloning and prints private, expiring links. Never publish them. API usage may be counted differently from Studio use.
-* Voice Agents requires your own deployed agent. Use the brief in docs/agent.md. If you have an HTTPS page hosting the agent, set VITE_AGENT_URL in frontend/.env.local before building. This is a link to your agent, not an embedded SDK or automatic call.
-* Indus Cowork is manual. Expand Plan a reunion on the chosen memory. Copy the brief, review or redact, paste into Cowork and review its proposed activity. Copying alone is not usage.
+Install Python 3.11 or 3.12 and Node.js 24 or later. Clone this repository, then:
 
-## Development, tests and deployment
-Backend: bash Start.command. Frontend: cd frontend then npm ci and npm run dev (Node 24). For a release run npm run lint and npm run build. Restart FastAPI to serve the new dist. In development use 5173 or 5174 and no DEMO_PASSWORD. Run .venv/bin/python -m pip install httpx and .venv/bin/python smoke.py from root for mocked integration tests.
+```bash
+cp -n .env.example .env
+# Add SARVAM_API_KEY privately to .env, never commit the value.
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
+python -m uvicorn backend.main:app --port 8000
+```
 
-For a hosted demonstration, use the Dockerfile with an HTTPS host, private environment secrets SARVAM_API_KEY and DEMO_PASSWORD, and username judge. Use a unique strong password. Share access privately. The Docker image requires a password. Configure platform request limits and API budgets. Data is shared by everyone with the password and ephemeral on container replacement. Use only synthetic data. This is a single-household prototype with no user isolation. No hosting is included.
+Open http://127.0.0.1:8000. For local fast iteration use `npm --prefix frontend run dev`. Without a key, non-AI local storage and basic chat remain available. Use an isolated database for testing, never your family database.
 
-## Privacy
-SQLite stores profiles and text locally on the server. Frequencies are browser local. Audio is sent for requested processing and not saved in SQLite. Text, files and relevant family details leave the device when using AI services. Deleting local text cannot retract third-party processing. The phone field is held in React state. Get permission before storing or sharing information.
+### Test suite
+```bash
+npm --prefix frontend run lint
+npm --prefix frontend run build
+ROOTS_DB_PATH="$(mktemp -d)/test.db" python chat_test.py
+ROOTS_DB_PATH="$(mktemp -d)/test.db" python smoke.py
+python tests/day5_api.py
+python tests/studio_api.py
+```
 
-## Updating an existing GitHub repository (Mac)
+See [browser regression instructions](tests/README.md). Fixture tests simulate provider responses; do not count mocks as actual Sarvam product use.
 
-Extract this ZIP into a separate folder. If updating a prior checkout, inspect
-git status and back up any unpublished work first. Copy the new project files
-into the original checkout (not into a nested Roots folder). Preserve .git,
-.env, virtual environments, and SQLite files. Run npm ci and npm run build in
-frontend, then launch the FastAPI server from the repository root. Do not
-commit API keys, databases, recordings or node_modules. Check the staged filenames
-before committing. Push to the existing origin/main; do not force push.
+### Optional deployment configuration
+
+See [direct Vercel deployment](deploy/VERCEL_DIRECT.md) for the existing production configuration. The existing deployment is public for judging; its registration and shared family areas are intended for fictional data only.
+
+- `SARVAM_API_KEY`: server-only; retain the securely configured key.
+- `DATABASE_URL`: server-only persistent database; preserve the existing connection and schema.
+- `ROOTS_PUBLIC_DEMO=1`: existing public demo with in-app account sign-in; private-mode password configuration remains supported.
+- `ROOTS_VOICE_AGENT_URL`: optional published public HTTPS agent URL, no query/fragment or credentials. Deployment of the actual Sarvam Voice Agent requires its own authorized workspace.
+- `ROOTS_STUDIO_ENABLED=1`: opt-in only when authorized dubbing access and pricing/credits are confirmed. Leave unset in public judging deployment. An optional `ROOTS_STUDIO_ALLOWED_USER` can restrict enabled dubbing to one demo account ID during controlled testing.
+- Never put provider keys, database URLs, session tokens, private recording files, user records or signed links in Git or public frontend configuration.
+
+## Privacy and limitations
+
+This hackathon prototype is **not an end-to-end encrypted messaging system**. One deployed demo is one household; registered accounts share the family room and vault. DMs are scoped to sender and recipient. Saving a DM to the shared vault changes its audience. Use fictional names, fictional stories and synthetic/consented audio only. AI actions send selected data to Sarvam after permission; deleting local text does not retract third-party processing. Content Studio does not clone voices in this workflow. No private family data is in this repo or demo evidence.
+
+Live WebRTC connectivity, all language/model combinations, and provider accuracy are not guaranteed. A Prism review is another model's opinion, not proof. The app does not sync WhatsApp messages or automatically dial users, send replies, book reunions, or execute external Cowork tasks.

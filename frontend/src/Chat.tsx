@@ -20,6 +20,7 @@ import {
 import App from "./App";
 import VoiceRecorder from "./VoiceRecorder";
 import Calls from "./Calls";
+import Day5Tools, { type Day5Tool } from "./Day5Tools";
 import "./Chat.css";
 
 const base =
@@ -173,8 +174,8 @@ export default function Chat() {
             {register ? "Already joined? Sign in" : "Create account"}
           </button>
           <small>
-            Shared household demo. Anyone on this server can see the family
-            group and vault. Use fictional stories.
+            Public household demo. Registered participants share the family
+            group and vault. Use fictional names and stories, not personal data.
           </small>
         </form>
       </main>
@@ -203,6 +204,8 @@ function Room({ me }: { me: Account }) {
     [mic, record] = useState(false),
     [tools, open] = useState(false),
     [list, show] = useState(true);
+  const [aiTool, setAiTool] = useState<Day5Tool | null>(null);
+  const composeRef = useRef<HTMLTextAreaElement>(null);
   const [save, keep] = useState(""),
     [profiles, setProfiles] = useState<Person[]>([]),
     [busy, wait] = useState(false);
@@ -338,12 +341,22 @@ function Room({ me }: { me: Account }) {
       write("");
       attach(null);
       record(false);
+      setAiTool(null);
       keep("");
       player.current?.pause();
     }
     choose(id);
     show(false);
     fail("");
+  }
+  function useAiDraft(value: string, lang: string) {
+    if (!value.trim()) return false;
+    if (text.trim() && !window.confirm("Replace your existing unsent draft with this AI suggestion?")) return false;
+    write(value.slice(0, 1000));
+    speak(lang);
+    localStorage.setItem("write" + me.id, lang);
+    window.setTimeout(() => composeRef.current?.focus(), 20);
+    return true;
   }
   return (
     <>
@@ -418,7 +431,7 @@ function Room({ me }: { me: Account }) {
         </aside>
         <section className="conversation">
           <div className="bar top">
-            <button className="back" onClick={() => show(true)}>
+            <button className="back" aria-label="Back to chats" onClick={() => show(true)}>
               <ArrowLeft />
             </button>
             <i>{to ? name(to)[0] : <Users />}</i>
@@ -602,10 +615,14 @@ function Room({ me }: { me: Account }) {
             )}
             <div className="bar shortcuts">
               Write in {language(source, v => { speak(v); localStorage.setItem("write" + me.id, v); }, "Write in")}
+              <button className="family-ai-shortcut" aria-haspopup="dialog" disabled={busy} onClick={() => setAiTool("replies")}>
+                <Sparkles aria-hidden="true" /> Family AI tools
+              </button>
               <button
                 disabled={busy}
                 onClick={() =>
                   run(async () => {
+                    if ((text.trim() && !window.confirm("Replace your existing draft with new AI ideas?")) || !window.confirm("Send the selected family name and a general conversation prompt to Sarvam? Only use details you have permission to share.")) return;
                     const result = await request(
                       "/conversation-starter",
                       "POST",
@@ -655,6 +672,15 @@ function Room({ me }: { me: Account }) {
                     {t}
                   </button>
                 ))}
+                {([
+                  ["replies", "Smart replies"],
+                  ["summary", "Chat summary"],
+                  ["coach", "Voice coach"],
+                  ["reunion", "Reunion planner"],
+                  ["studio", "Story Studio"],
+                ] as const).map(([id, label]) => (
+                  <button key={id} aria-haspopup="dialog" disabled={busy} onClick={() => setAiTool(id)}>{label}</button>
+                ))}
                 <button
                   disabled={busy}
                   onClick={() =>
@@ -700,6 +726,8 @@ function Room({ me }: { me: Account }) {
                 <Mic />
               </button>
               <textarea
+                ref={composeRef}
+                aria-label="Write a message"
                 disabled={busy}
                 maxLength={1000}
                 rows={1}
@@ -733,6 +761,10 @@ function Room({ me }: { me: Account }) {
           </div>
         </section>
       </div>
+      {aiTool && !tools && (
+        <Day5Tools key={to} to={to} chatName={to ? name(to) : "Family room"} readLanguage={target} writeLanguage={source}
+          initialTool={aiTool} onClose={() => setAiTool(null)} onDraft={useAiDraft} />
+      )}
       {tools && (
         <>
           <button className="returnChat" onClick={() => open(false)}>

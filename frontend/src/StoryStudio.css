@@ -1,0 +1,39 @@
+.story-studio {
+  display: grid;
+  gap: .9rem;
+  min-width: 0;
+  color: var(--ink, #352a23);
+}
+.story-studio h2, .story-studio h3, .story-studio p { margin: 0; }
+.story-studio h2 { font-size: 1.35rem; }
+.story-studio h3 { font-size: 1.08rem; }
+.studio-heading { display: flex; align-items: start; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.studio-tag { font-size: .72rem; letter-spacing: .1em; font-weight: 800; color: #6d4533; }
+.studio-mode { font-size: .8rem; font-weight: 650; border-radius: 999px; padding: .35rem .75rem; color: #5f3a25; background: #f7e6cb; }
+.story-studio label { display: grid; gap: .4rem; font-weight: 600; min-width: 0; }
+.studio-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,11rem),1fr)); gap: .75rem; }
+.story-studio select, .story-studio input:not([type=checkbox]), .story-studio textarea {
+  width: 100%; max-width: 100%; min-width: 0; padding: .65rem .7rem;
+  border: 1px solid #9d8b79; border-radius: .55rem; font: inherit;
+  color: #31251c; background: #fffefa; box-sizing: border-box;
+}
+.story-studio textarea { resize: vertical; line-height: 1.5; font-weight: 400; }
+.studio-brief, .studio-live { padding: .85rem; border: 1px solid #dbc6af; border-radius: .85rem; background: #fffaf3; }
+.studio-brief summary { cursor: pointer; font-weight: 650; }
+.studio-brief label { margin-top: .7rem; }
+.studio-actions, .studio-live { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; }
+.studio-live { align-items: stretch; flex-direction: column; }
+.story-studio button, .story-studio a {
+  display: inline-flex; align-items:center; justify-content:center; min-height: 44px;
+  padding: .55rem .85rem; border: 1px solid #996a4c; border-radius: .6rem;
+  background: #fffdf8; color: #794629; font: inherit; font-weight: 650;
+  text-align: center; text-decoration:none; cursor: pointer;
+}
+.story-studio a:hover, .story-studio button:hover:not(:disabled) { background:#f7eadc; }
+.story-studio :focus-visible { outline: 3px solid #895430; outline-offset: 3px; }
+.story-studio button:disabled { opacity: .55; cursor: not-allowed; }
+.story-studio .studio-check { grid-template-columns: 1.35rem 1fr; align-items: start; font-weight: 400; }
+.studio-check input { width: 1.1rem; height: 1.1rem; margin: .25em 0; accent-color: #805038; }
+.studio-note { font-size: .94rem; color: #604e40; line-height:1.55; }
+.studio-error { color: #a52b25; font-weight: 650; }
+.story-studio progress { width:100%; height:1rem; accent-color:#805038; }

@@ -486,3 +486,11 @@ body:has(.messenger:not([hidden])) { overflow: hidden; }
   .messenger .dock { max-height: 54dvh; }
   .messenger .dock .privacy-note { display: none; }
 }
+
+/* Day 5 shortcuts stay in the existing scrolling dock; the composer remains pinned. */
+.messenger .shortcuts .family-ai-shortcut {
+  color: #fff; background: #235e4f; font-weight: 650; border-radius: 9px;
+  min-height: 44px; padding: 8px 12px;
+}
+.messenger .shortcuts .family-ai-shortcut:hover { background: #194a3e; }
+.messenger .extras .bar button { min-height: 44px; }

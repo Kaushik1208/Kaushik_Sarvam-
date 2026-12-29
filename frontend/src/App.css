@@ -283,3 +283,9 @@ input,select,textarea{max-width:100%;min-width:0}
 p,strong,small,h3{overflow-wrap:anywhere}
 .actions{gap:12px}
 @media(max-width:760px){.app{display:block}.sidebar{padding:16px}.sidebar small,.sidebar p{display:none}nav{display:flex;flex-direction:row;flex-wrap:wrap;margin:12px 0}nav button{padding:10px 7px;font-size:14px}main,.panel,.hero{padding:16px}.form-grid{display:block}.member{min-width:0;padding:12px}.large .family-grid{display:block}.large .member{width:100%}}
+
+.memory-followups { border-top: 1px solid #c4d5ca; margin-top: 18px; padding-top: 12px; }
+.memory-followups > p { line-height: 1.55; }
+.memory-followups .day5-result-card { background: #fffdf8; }
+.memory-followups .actions { margin-top: 10px; }
+.app nav button:focus-visible, .app :is(input,select,textarea):focus-visible { outline: 3px solid #ae7144; outline-offset: 2px; }

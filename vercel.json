@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "fastapi",
+  "functions": {
+    "app.py": {
+      "includeFiles": "frontend/dist/**",
+      "maxDuration": 120
+    }
+  },
+  "buildCommand": "npm --prefix frontend ci && npm --prefix frontend run build",
+  "regions": [
+    "sin1"
+  ]
+}

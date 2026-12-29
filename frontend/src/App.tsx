@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import VoiceRecorder from './VoiceRecorder'
 import CallReminders from './CallReminders'
+import { ReunionPlanner } from './Day5Tools'
 import './App.css'
 
 const API = import.meta.env.VITE_API_URL ||
@@ -47,6 +48,13 @@ const emptyMember: MemberDetails = {
   last_call: 'Unknown'
 }
 
+function sessionHeaders(): Record<string, string> {
+  try {
+    const token = JSON.parse(sessionStorage.rr || '{}').token
+    return token ? {'X-Session': token} : {}
+  } catch { return {} }
+}
+
 async function api<T>(
   path: string,
   method = 'GET',
@@ -55,9 +63,9 @@ async function api<T>(
 
   const response = await fetch(API + path, {
     method,
-    headers: body instanceof FormData
+    headers: { ...sessionHeaders(), ...(body instanceof FormData
       ? {}
-      : { 'Content-Type': 'application/json' },
+      : { 'Content-Type': 'application/json' }) },
 
     body: body === undefined
       ? undefined
@@ -82,15 +90,23 @@ async function api<T>(
 function App({initialTab='Family Circle'}:{initialTab?:string}) {
 
   const [large, setLarge] = useState(false)
-  const [card,setCard] = useState<{id:number,question:string,review:string}|null>(null)
+  const [card,setCard] = useState<{id:number,questions:{question:string,review:string}[],context_count:number}|null>(null)
   const [raw,setRaw] = useState('')
   const [phone,setPhone] = useState('')
   const [note,setNote] = useState('')
-  const agent = import.meta.env.VITE_AGENT_URL as string | undefined
+  const [agent,setAgent] = useState<string|null>(null)
+  useEffect(()=>{
+    let active=true
+    api<{agent_url:string|null,configured:boolean}>('/day5/coach').then(info=>{if(active && info.configured && info.agent_url?.startsWith('https://')) setAgent(info.agent_url)}).catch(()=>{})
+    return ()=>{active=false}
+  },[])
   const sample = 'At Sankranti, Ammamma taught me to make ariselu. We used a brass cup to measure the rice.'
   function follow(id:number) {
+    if (!window.confirm('Send this memory, up to three recent memories of the same relative, and their relationship/interests to Sarvam 105B for follow-up questions and Prism review? Confirm you have permission to share these stories.')) return
+    setCard(null)
     run(async()=>{
-      const result=await api<{question:string, review:string}>('/stories/'+id+'/next','POST')
+      const language=languages.find(([name])=>name===selected?.language)?.[1] || 'en-IN'
+      const result=await api<{questions:{question:string,review:string}[],context_count:number}>('/day5/memory/'+id+'/follow-ups','POST',{consent:true,language})
       setCard({...result,id})
     })
   }
@@ -298,6 +314,7 @@ function App({initialTab='Family Circle'}:{initialTab?:string}) {
   function generate() {
 
     if (!selected) return
+    if (!window.confirm('Send the selected family profile and relevant memories to Sarvam for conversation suggestions? Confirm you have permission to share them.')) return
 
     setSuggestionAudio('')
 
@@ -339,6 +356,7 @@ function App({initialTab='Family Circle'}:{initialTab?:string}) {
           method: 'POST',
 
           headers: {
+            ...sessionHeaders(),
             'Content-Type': 'application/json'
           },
 
@@ -482,6 +500,7 @@ function App({initialTab='Family Circle'}:{initialTab?:string}) {
           method: 'POST',
 
           headers: {
+            ...sessionHeaders(),
             'Content-Type': 'application/json'
           },
 
@@ -556,7 +575,7 @@ function App({initialTab='Family Circle'}:{initialTab?:string}) {
         </nav>
 
         <button onClick={()=>setLarge(!large)}>{large?'Standard text':'Aa  Large text'}</button>
-        {agent?.startsWith('https://') && <p><a href={agent} target="_blank" rel="noreferrer">Talk to our voice agent ↗</a></p>}
+        {agent?.startsWith('https://') && <p><a href={agent} target="_blank" rel="noopener noreferrer">Open configured voice agent ↗</a></p>}
         <small>Powered by Sarvam AI</small>
 
       </aside>
@@ -576,7 +595,7 @@ function App({initialTab='Family Circle'}:{initialTab?:string}) {
         </header>
 
         {busy && (
-          <div className="notice">
+          <div className="notice" role="status">
             Processing your request...
           </div>
         )}
@@ -949,6 +968,7 @@ function App({initialTab='Family Circle'}:{initialTab?:string}) {
               rows={5}
               value={story}
               disabled={busy}
+              aria-label="Write a family story"
               placeholder="Write a family story..." 
               onChange={e => setStory(e.target.value)}
             />
@@ -1023,16 +1043,30 @@ function App({initialTab='Family Circle'}:{initialTab?:string}) {
                     })
                   }}>Delete</button>
                 </div>
-                {card?.id===memory.id && <>
-                  <h4>For your next call</h4><p>{card.question}</p>
-                  <small>Prism review · {card.review} · Check the question yourself before using it.</small>
-                  <div className="actions"><button onClick={()=>{setTab('Voice Bridge')}}>Record the answer</button>
-                  <button onClick={()=>{setStory(prev=>prev+'\nQ: '+card.question+'\nA: ');setConsent(false);window.scrollTo(0,0)}}>Write the answer</button></div>
-                </>}
+                {card?.id===memory.id && <div className="memory-followups" aria-live="polite">
+                  <h4>For your next call</h4>
+                  <p className="day5-kicker">Sarvam 105B · {card.context_count} memory excerpts considered</p>
+                  <p><strong>Selected source:</strong> {memory.story}</p>
+                  <p>Review each question against the source and related memories. Prism provides a model review, not proof of accuracy.</p>
+                  {!card.questions.length && <p>No follow-up questions were returned. Try another memory.</p>}
+                  {card.questions.map(({question,review}, index)=><div key={index} className="day5-result-card">
+                    <p>{question}</p>
+                    <small>Prism review · {review}</small>
+                    {review!=='Grounded' && <p>Check or revise this question before using it.</p>}
+                    <div className="actions">
+                      <button onClick={()=>{setTab('Voice Bridge')}}>Record the answer</button>
+                      <button onClick={()=>{setStory(prev=>[prev,'Q: '+question+'\nA: '].filter(Boolean).join('\n'));setConsent(false);window.scrollTo(0,0);window.setTimeout(()=>document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Write a family story"]')?.focus(),20)}}>Write the answer</button>
+                    </div>
+                  </div>)}
+                </div>}
                 <details><summary>Plan a reunion with Cowork</summary>
-                <p>Review this brief before manually pasting it into Indus Cowork.</p>
-                <textarea readOnly value={'Prepare three interview questions and a 10-minute reunion activity from this memory. Do not add facts. Memory: '+memory.story}/>
-                <button onClick={e=>{const area=e.currentTarget.previousElementSibling as HTMLTextAreaElement;area.select(); navigator.clipboard?.writeText(area.value).then(()=>setNote('Brief copied')).catch(()=>setNote('Press Command+C to copy'))}}>Copy brief</button> {note}
+                  <ReunionPlanner memoryId={memory.id} initialLanguage={languages.find(([name])=>name===selected.language)?.[1] || 'en-IN'} />
+                  <details><summary>Copy a simple memory-only brief</summary>
+                    <p>Review or redact the following before sharing. Copying is a manual step, not an Indus Cowork API call.</p>
+                    <textarea aria-label="Memory-only reunion brief" readOnly value={'Prepare three interview questions and a 10-minute reunion activity from this memory. Do not add facts. Memory: '+memory.story}/>
+                    <button onClick={async e=>{const area=e.currentTarget.previousElementSibling as HTMLTextAreaElement;area.select();try {await navigator.clipboard.writeText(area.value);setNote('Brief copied')}catch {setNote('Press Ctrl+C or Command+C to copy')}}}>Copy brief</button> <span role="status">{note}</span>
+                    <p><a href="https://indus.sarvam.ai/" target="_blank" rel="noopener noreferrer">Open Indus Cowork ↗</a></p>
+                  </details>
                 </details>
 
               </article>

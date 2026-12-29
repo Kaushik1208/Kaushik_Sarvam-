@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+**/__pycache__/
+**/*.pyc
+**/*.db
+**/*.db-*
+frontend/node_modules/
+.git/
+tests/
+chat_test.py
+smoke.py
